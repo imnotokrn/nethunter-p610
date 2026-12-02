@@ -1,0 +1,70 @@
+name: Build SM-P610 KernelSU-Next + NetHunter
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Free Disk Space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost
+          df -h
+
+      - name: Checkout Forked Kernel
+        uses: actions/checkout@v4
+        with:
+          depth: 1
+
+      - name: Install Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc bison build-essential ccache curl flex git libssl-dev libelf-dev python2 python3 zip unzip
+          sudo ln -sf /usr/bin/python2 /usr/bin/python
+
+      - name: Setup Clang & GCC Toolchains
+        run: |
+          mkdir -p toolchains/clang toolchains/gcc64
+          curl -sL "https://googlesource.com" | tar -xz -C toolchains/clang
+          git clone --depth=1 https://googlesource.com toolchains/gcc64
+
+      - name: Integrate KernelSU Next (Legacy) & Auto-Patch Hooks
+        run: |
+          curl -LSs "https://githubusercontent.com" | bash -s legacy
+          curl -LSs "https://githubusercontent.com" | bash
+
+      - name: Apply Kali NetHunter 4.14 Patches
+        run: |
+          git clone --depth=1 https://gitlab.com nh-patches
+          patch -p1 < nh-patches/patches/4.14/add-hid-gadget-4.14.patch || true
+          patch -p1 < nh-patches/patches/4.14/mac80211-injection-4.14.patch || true
+
+      - name: Compile Kernel (SM-P610)
+        run: |
+          export ARCH=arm64
+          export SUBARCH=arm64
+          export PATH="$PWD/toolchains/clang/bin:$PWD/toolchains/gcc64/bin:$PATH"
+
+          make O=out ARCH=arm64 exynos9611-gta4xlwifi_defconfig
+          make -j$(nproc) O=out ARCH=arm64 \
+            CC=clang \
+            CLANG_TRIPLE=aarch64-linux-gnu- \
+            CROSS_COMPILE=aarch64-linux-android-
+
+      - name: Package AnyKernel3 Zip
+        run: |
+          git clone --depth=1 https://github.com AnyKernel3
+          cp out/arch/arm64/boot/Image AnyKernel3/
+
+          sed -i 's/do.devicecheck=1/do.devicecheck=0/g' AnyKernel3/anykernel.sh
+          sed -i 's|block=/dev/block/platform/omap/omap_hsmmc.0/by-name/boot;|block=/dev/block/by-name/boot;|g' AnyKernel3/anykernel.sh
+
+          cd AnyKernel3
+          zip -r9 ../SM-P610-Lineage23.2-KSUNext-NetHunter.zip * -x .git README.md *placeholder
+
+      - name: Upload Build Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SM-P610-Kernel-Zip
+          path: SM-P610-Lineage23.2-KSUNext-NetHunter.zip
