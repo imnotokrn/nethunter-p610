@@ -39,15 +39,14 @@ jobs:
           test -e drivers/kernelsu || { echo "KernelSU not integrated"; exit 1; }
           grep -qi kernelsu drivers/Makefile || { echo "drivers/Makefile not patched"; exit 1; }
 
-      - name: Apply Kali NetHunter 4.14 Patches
+      -       - name: Apply Kali NetHunter 4.14 Patches
         run: |
           set -e
           GL="https://gitlab.com"
           NH_PATH="/kalilinux/nethunter/build-scripts/kali-nethunter-kernel.git"
           git clone --depth=1 "${GL}${NH_PATH}" nh-patches
-          ls -R nh-patches/patches/4.14
-          patch -p1 < nh-patches/patches/4.14/add-hid-gadget-4.14.patch
-          patch -p1 < nh-patches/patches/4.14/mac80211-injection-4.14.patch
+          patch -p1 < nh-patches/patches/4.14/add-wifi-injection-4.14.patch
+          patch -p1 < nh-patches/patches/4.14/fix-ath9k-naming-conflict.patch || echo "ath9k patch skipped"
 
       - name: Compile Kernel (SM-P610)
         run: |
