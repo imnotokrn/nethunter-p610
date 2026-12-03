@@ -35,7 +35,6 @@ jobs:
           bash ksu_setup.sh legacy
           bash hook_patches.sh
 
-          # fail early if KernelSU didn't actually get wired in
           test -e drivers/kernelsu || { echo "KernelSU not integrated"; exit 1; }
           grep -qi kernelsu drivers/Makefile || { echo "drivers/Makefile not patched"; exit 1; }
 
@@ -76,7 +75,6 @@ jobs:
           make O=out ARCH=arm64 olddefconfig
           grep -E "CONFIG_KSU|CONFIG_OVERLAY_FS|CONFIG_USB_CONFIGFS_F_HID" out/.config
 
-          # abort if KernelSU didn't survive olddefconfig
           grep -q '^CONFIG_KSU=y' out/.config || { echo "CONFIG_KSU is not enabled, aborting"; exit 1; }
 
           make -j$(nproc) O=out ARCH=arm64 \
@@ -86,7 +84,7 @@ jobs:
             CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
             LD=ld.lld
 
-          - name: Package AnyKernel3 Zip
+      - name: Package AnyKernel3 Zip
         run: |
           GH="https://github.com"
           AK_PATH="/osm0sis/AnyKernel3.git"
@@ -120,3 +118,9 @@ jobs:
 
           cd AnyKernel3
           zip -r9 ../SM-P610-Lineage23.2-KSUNext-NetHunter.zip * -x .git README.md *placeholder
+
+      - name: Upload Build Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SM-P610-Kernel-Zip
+          path: SM-P610-Lineage23.2-KSUNext-NetHunter.zip
