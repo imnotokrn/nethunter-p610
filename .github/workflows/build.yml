@@ -17,27 +17,25 @@ jobs:
         with:
           depth: 1
 
-      - name: Install Dependencies
+      - name: Install Dependencies & Toolchain
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc bison build-essential ccache curl flex git libssl-dev libelf-dev python3 zip unzip wget
+          sudo apt-get install -y bc bison build-essential ccache clang curl flex git lld llvm libssl-dev libelf-dev python3 zip unzip gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu gcc-arm-linux-gnueabi binutils-arm-linux-gnueabi
           sudo ln -sf /usr/bin/python3 /usr/bin/python
-
-      - name: Setup Clang Toolchain (GitHub Mirror)
-        run: |
-          mkdir -p toolchains/clang
-          wget -q "https://github.com/ZyCromerZ/Clang/releases/download/18.0.0-20231206-release/Clang-18.0.0-20231206.tar.gz" -O clang.tar.gz
-          tar -xzf clang.tar.gz -C toolchains/clang
-          rm clang.tar.gz
 
       - name: Integrate KernelSU Next (Legacy) & Auto-Patch Hooks
         run: |
-          curl -LSs "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/next/kernel/setup.sh" | bash -s legacy
-          curl -LSs "https://raw.githubusercontent.com/backslashxx/KernelSU/master/scripts/syscall_hooks.sh" | bash
+          RAW="https://raw.githubusercontent.com"
+          KSU_PATH="/KernelSU-Next/KernelSU-Next/next/kernel/setup.sh"
+          HOOK_PATH="/backslashxx/KernelSU/master/scripts/syscall_hooks.sh"
+          curl -LSs "${RAW}${KSU_PATH}" | bash -s legacy
+          curl -LSs "${RAW}${HOOK_PATH}" | bash
 
       - name: Apply Kali NetHunter 4.14 Patches
         run: |
-          git clone --depth=1 https://gitlab.com/kalilinux/nethunter/build-scripts/kali-nethunter-kernel.git nh-patches
+          GL="https://gitlab.com"
+          NH_PATH="/kalilinux/nethunter/build-scripts/kali-nethunter-kernel.git"
+          git clone --depth=1 "${GL}${NH_PATH}" nh-patches
           patch -p1 < nh-patches/patches/4.14/add-hid-gadget-4.14.patch || true
           patch -p1 < nh-patches/patches/4.14/mac80211-injection-4.14.patch || true
 
@@ -45,20 +43,20 @@ jobs:
         run: |
           export ARCH=arm64
           export SUBARCH=arm64
-          export PATH="$PWD/toolchains/clang/bin:$PATH"
 
           make O=out ARCH=arm64 exynos9611-gta4xlwifi_defconfig
           make -j$(nproc) O=out ARCH=arm64 \
             CC=clang \
             CLANG_TRIPLE=aarch64-linux-gnu- \
-            CROSS_COMPILE=aarch64-linux-android- \
-            CROSS_COMPILE_ARM32=arm-linux-androideabi- \
-            LLVM=1 \
-            LLVM_IAS=1
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+            LD=ld.lld
 
       - name: Package AnyKernel3 Zip
         run: |
-          git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git AnyKernel3
+          GH="https://github.com"
+          AK_PATH="/osm0sis/AnyKernel3.git"
+          git clone --depth=1 "${GH}${AK_PATH}" AnyKernel3
           cp out/arch/arm64/boot/Image AnyKernel3/
 
           sed -i 's/do.devicecheck=1/do.devicecheck=0/g' AnyKernel3/anykernel.sh
