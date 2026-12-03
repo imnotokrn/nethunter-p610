@@ -46,6 +46,28 @@ jobs:
           export SUBARCH=arm64
 
           make O=out ARCH=arm64 exynos9611-gta4xlwifi_defconfig
+
+          ./scripts/config --file out/.config \
+            -e KSU \
+            -e KSU_MANUAL_HOOK \
+            -d KPROBES \
+            -e OVERLAY_FS \
+            -d SECURITY_DEFEX \
+            -d PROCA \
+            -d FIVE \
+            -e SYSVIPC \
+            -e USB_GADGET \
+            -e USB_CONFIGFS \
+            -e USB_CONFIGFS_HID \
+            -e USB_CONFIGFS_MASS_STORAGE \
+            -e HID_GENERIC \
+            -e USB_HID \
+            -e CFG80211 \
+            -e MAC80211
+
+          make O=out ARCH=arm64 olddefconfig
+          grep -E "CONFIG_KSU|CONFIG_OVERLAY_FS|CONFIG_USB_CONFIGFS_HID" out/.config
+
           make -j$(nproc) O=out ARCH=arm64 \
             CC=clang \
             CLANG_TRIPLE=aarch64-linux-gnu- \
@@ -56,7 +78,7 @@ jobs:
       - name: Package AnyKernel3 Zip
         run: |
           GH="https://github.com"
-          AK_PATH="/KernelSU-Next/AnyKernel3.git"
+          AK_PATH="/osm0sis/AnyKernel3.git"
           git clone --depth=1 "${GH}${AK_PATH}" AnyKernel3
           cp out/arch/arm64/boot/Image AnyKernel3/
 
@@ -71,3 +93,4 @@ jobs:
         with:
           name: SM-P610-Kernel-Zip
           path: SM-P610-Lineage23.2-KSUNext-NetHunter.zip
+          
