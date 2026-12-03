@@ -39,7 +39,7 @@ jobs:
           test -e drivers/kernelsu || { echo "KernelSU not integrated"; exit 1; }
           grep -qi kernelsu drivers/Makefile || { echo "drivers/Makefile not patched"; exit 1; }
 
-      -       - name: Apply Kali NetHunter 4.14 Patches
+          - name: Apply Kali NetHunter 4.14 Patches
         run: |
           set -e
           GL="https://gitlab.com"
