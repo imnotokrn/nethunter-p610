@@ -25,20 +25,29 @@ jobs:
 
       - name: Integrate KernelSU Next (Legacy) & Manual Hooks
         run: |
-          RAW="https://githubusercontent.com"
+          set -e
+          RAW="https://raw.githubusercontent.com"
           KSU_SETUP="/KernelSU-Next/KernelSU-Next/next/kernel/setup.sh"
           HOOK_SCRIPT="/JackA1ltman/NonGKI_Kernel_Build_2nd/mainline/Patches/syscall_hook_patches.sh"
 
-          curl -LSs "${RAW}${KSU_SETUP}" | bash -s legacy
-          curl -LSs "${RAW}${HOOK_SCRIPT}" | bash
+          curl -fLSs "${RAW}${KSU_SETUP}" -o ksu_setup.sh
+          curl -fLSs "${RAW}${HOOK_SCRIPT}" -o hook_patches.sh
+          bash ksu_setup.sh legacy
+          bash hook_patches.sh
+
+          # fail early if KernelSU didn't actually get wired in
+          test -e drivers/kernelsu || { echo "KernelSU not integrated"; exit 1; }
+          grep -qi kernelsu drivers/Makefile || { echo "drivers/Makefile not patched"; exit 1; }
 
       - name: Apply Kali NetHunter 4.14 Patches
         run: |
+          set -e
           GL="https://gitlab.com"
           NH_PATH="/kalilinux/nethunter/build-scripts/kali-nethunter-kernel.git"
           git clone --depth=1 "${GL}${NH_PATH}" nh-patches
-          patch -p1 < nh-patches/patches/4.14/add-hid-gadget-4.14.patch || true
-          patch -p1 < nh-patches/patches/4.14/mac80211-injection-4.14.patch || true
+          ls -R nh-patches/patches/4.14
+          patch -p1 < nh-patches/patches/4.14/add-hid-gadget-4.14.patch
+          patch -p1 < nh-patches/patches/4.14/mac80211-injection-4.14.patch
 
       - name: Compile Kernel (SM-P610)
         run: |
@@ -58,7 +67,7 @@ jobs:
             -e SYSVIPC \
             -e USB_GADGET \
             -e USB_CONFIGFS \
-            -e USB_CONFIGFS_HID \
+            -e USB_CONFIGFS_F_HID \
             -e USB_CONFIGFS_MASS_STORAGE \
             -e HID_GENERIC \
             -e USB_HID \
@@ -66,7 +75,10 @@ jobs:
             -e MAC80211
 
           make O=out ARCH=arm64 olddefconfig
-          grep -E "CONFIG_KSU|CONFIG_OVERLAY_FS|CONFIG_USB_CONFIGFS_HID" out/.config
+          grep -E "CONFIG_KSU|CONFIG_OVERLAY_FS|CONFIG_USB_CONFIGFS_F_HID" out/.config
+
+          # abort if KernelSU didn't survive olddefconfig
+          grep -q '^CONFIG_KSU=y' out/.config || { echo "CONFIG_KSU is not enabled, aborting"; exit 1; }
 
           make -j$(nproc) O=out ARCH=arm64 \
             CC=clang \
@@ -93,4 +105,3 @@ jobs:
         with:
           name: SM-P610-Kernel-Zip
           path: SM-P610-Lineage23.2-KSUNext-NetHunter.zip
-          
