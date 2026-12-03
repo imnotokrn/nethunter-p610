@@ -20,21 +20,17 @@ jobs:
       - name: Install Dependencies & Toolchain
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc bison build-essential ccache clang coccinelle curl flex git lld llvm libssl-dev libelf-dev python3 zip unzip gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu gcc-arm-linux-gnueabi binutils-arm-linux-gnueabi
+          sudo apt-get install -y bc bison build-essential ccache clang curl flex git lld llvm libssl-dev libelf-dev python3 zip unzip gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu gcc-arm-linux-gnueabi binutils-arm-linux-gnueabi
           sudo ln -sf /usr/bin/python3 /usr/bin/python
 
-      - name: Integrate KernelSU Next (Legacy) & Coccinelle Hooks
+      - name: Integrate KernelSU Next (Legacy) & Manual Hooks
         run: |
-          RAW="https://raw.githubusercontent.com"
-          GH="https://github.com"
+          RAW="https://githubusercontent.com"
           KSU_SETUP="/KernelSU-Next/KernelSU-Next/next/kernel/setup.sh"
-          COCCI_REPO="/devnoname120/kernelsu-coccinelle.git"
+          HOOK_SCRIPT="/JackA1ltman/NonGKI_Kernel_Build_2nd/mainline/Patches/syscall_hook_patches.sh"
 
           curl -LSs "${RAW}${KSU_SETUP}" | bash -s legacy
-          git clone --depth=1 "${GH}${COCCI_REPO}" cocci-hooks
-          for patch in cocci-hooks/scope-minimized-hooks/*.cocci; do
-            spatch --sp-file "$patch" --in-place --dir . || true
-          done
+          curl -LSs "${RAW}${HOOK_SCRIPT}" | bash
 
       - name: Apply Kali NetHunter 4.14 Patches
         run: |
