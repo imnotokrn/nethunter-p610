@@ -15,21 +15,26 @@ jobs:
       - name: Checkout Forked Kernel
         uses: actions/checkout@v4
         with:
-          depth: 1
+          fetch-depth: 1
 
       - name: Install Dependencies & Toolchain
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc bison build-essential ccache clang curl flex git lld llvm libssl-dev libelf-dev python3 zip unzip gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu gcc-arm-linux-gnueabi binutils-arm-linux-gnueabi
+          sudo apt-get install -y bc bison build-essential ccache clang coccinelle curl flex git lld llvm libssl-dev libelf-dev python3 zip unzip gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu gcc-arm-linux-gnueabi binutils-arm-linux-gnueabi
           sudo ln -sf /usr/bin/python3 /usr/bin/python
 
-      - name: Integrate KernelSU Next (Legacy) & Auto-Patch Hooks
+      - name: Integrate KernelSU Next (Legacy) & Coccinelle Hooks
         run: |
           RAW="https://raw.githubusercontent.com"
-          KSU_PATH="/KernelSU-Next/KernelSU-Next/next/kernel/setup.sh"
-          HOOK_PATH="/backslashxx/KernelSU/master/scripts/syscall_hooks.sh"
-          curl -LSs "${RAW}${KSU_PATH}" | bash -s legacy
-          curl -LSs "${RAW}${HOOK_PATH}" | bash
+          GH="https://github.com"
+          KSU_SETUP="/KernelSU-Next/KernelSU-Next/next/kernel/setup.sh"
+          COCCI_REPO="/devnoname120/kernelsu-coccinelle.git"
+
+          curl -LSs "${RAW}${KSU_SETUP}" | bash -s legacy
+          git clone --depth=1 "${GH}${COCCI_REPO}" cocci-hooks
+          for patch in cocci-hooks/scope-minimized-hooks/*.cocci; do
+            spatch --sp-file "$patch" --in-place --dir . || true
+          done
 
       - name: Apply Kali NetHunter 4.14 Patches
         run: |
@@ -55,7 +60,7 @@ jobs:
       - name: Package AnyKernel3 Zip
         run: |
           GH="https://github.com"
-          AK_PATH="/osm0sis/AnyKernel3.git"
+          AK_PATH="/KernelSU-Next/AnyKernel3.git"
           git clone --depth=1 "${GH}${AK_PATH}" AnyKernel3
           cp out/arch/arm64/boot/Image AnyKernel3/
 
